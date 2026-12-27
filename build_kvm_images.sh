@@ -16,7 +16,7 @@ if [ "$is_build_image" == true ]; then
     ls
 fi
 
-if [[ "$run_funct" == "kali" || "$run_funct" == "oracle" ]]; then
+if [[ "$run_funct" == "kali" ]]; then
     echo "KVM images for ${run_funct} are disabled because images_yaml/${run_funct}.yaml lacks complete VM boot support." >&2
     exit 1
 fi
@@ -59,7 +59,7 @@ fi
 
 requires_secureboot_disabled() {
     case "$run_funct" in
-    alpine | archlinux | gentoo | openwrt)
+    alpine | archlinux | gentoo | openwrt | oracle)
         return 0
         ;;
     *)

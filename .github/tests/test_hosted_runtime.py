@@ -217,6 +217,55 @@ class FirmwareFallbackTests(unittest.TestCase):
             self.assertFalse(runtime.firmware_without_kernel(console))
 
 
+class QEMURootStorageFallbackTests(unittest.TestCase):
+    def test_initrd_waiting_for_the_configured_root_uuid_triggers_storage_fallback(self):
+        uuid = '8b191a6f-1234-5678-9abc-def012345678'
+        consoles = (
+            'Kernel command line: root=UUID=' + uuid + ' rw\n'
+            '[ TIME ] A start job is running for /dev/disk/by-uuid/' + uuid + '\n'
+            '[ TIME ] Timed out waiting for device /dev/disk/by-uuid/' + uuid + '\n'
+            '[DEPEND] Dependency failed for /sysroot.\n'
+            'You are in emergency mode.\n',
+            'Kernel command line: root=UUID=' + uuid + ' rw\n'
+            'A start job is running for dev-disk-by\\x2duuid-' + uuid.replace('-', '\\x2d') + '.device\n'
+            'Timed out waiting for device dev-disk-by\\x2duuid-' + uuid.replace('-', '\\x2d') + '.device\n',
+        )
+        for console in consoles:
+            with self.subTest(console=console):
+                self.assertTrue(runtime.guest_root_storage_failure(console))
+
+    def test_dracut_emergency_mode_after_expectation_of_root_uuid_triggers_fallback(self):
+        uuid = '8b191a6f-9ac3-430f-be5a-b2a43e402434'
+        console = (
+            'Kernel command line: root=UUID=' + uuid + ' rw\n'
+            '[    6.276159] systemd[1]: Expecting device /dev/disk/by-uuid/' + uuid + '...\n'
+            'Generating "/run/initramfs/rdsosreport.txt"\n'
+            'Entering emergency mode. Exit the shell to continue.\n'
+        )
+        self.assertTrue(runtime.guest_root_storage_failure(console))
+
+    def test_kernel_root_mount_errors_remain_detected(self):
+        for console in (
+            'VFS: Unable to mount root fs on unknown-block(0,0)\n',
+            'Mounting root: failed\n',
+        ):
+            with self.subTest(console=console):
+                self.assertTrue(runtime.guest_root_storage_failure(console))
+
+    def test_unrelated_device_timeout_does_not_trigger_storage_fallback(self):
+        root_uuid = '8b191a6f-1234-5678-9abc-def012345678'
+        console = (
+            'Kernel command line: root=UUID=' + root_uuid + ' rw\n'
+            'Timed out waiting for device /dev/disk/by-uuid/11111111-2222-3333-4444-555555555555\n'
+            'Dependency failed for /sysroot.\n'
+        )
+        self.assertFalse(runtime.guest_root_storage_failure(console))
+
+    def test_root_uuid_in_kernel_command_line_alone_is_not_failure(self):
+        console = 'Kernel command line: root=UUID=8b191a6f-1234-5678-9abc-def012345678 rw\n'
+        self.assertFalse(runtime.guest_root_storage_failure(console))
+
+
 class NativeStartupDiagnosticsTests(unittest.TestCase):
     def test_native_vm_without_share_drivers_uses_the_loader_cd_serial(self):
         # Incus 6 derives a SCSI serial as incus_<device name>; the image's

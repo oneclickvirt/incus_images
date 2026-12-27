@@ -370,6 +370,33 @@ def firmware_without_kernel(console):
     return not any(marker in attempt for marker in ('Linux version ', 'Command line:', 'Booting Linux'))
 
 
+def guest_root_storage_failure(console):
+    """Identify a guest that reached initramfs but could not find its root disk."""
+    if 'Mounting root: failed' in console or 'VFS: Unable to mount root fs' in console:
+        return True
+    root_uuid = re.search(r'\broot=UUID=([0-9a-f-]+)', console, re.I)
+    if not root_uuid:
+        return False
+    uuid = root_uuid.group(1).lower()
+    # systemd's initrd logs the by-uuid device as a separate unit. Exclude the
+    # kernel command line itself so it cannot count as evidence that the
+    # device was actually discovered or waited on.
+    uuid_in_initrd_log = any(
+        uuid in line.lower().replace(r'\x2d', '-') and
+        not re.search(r'kernel command line|command line:', line, re.I)
+        for line in console.splitlines()
+    )
+    if not uuid_in_initrd_log:
+        return False
+    return bool(re.search(
+        r'(?:timed out waiting for device|a start job is running for|'
+        r'dracut-initqueue[^\n]*(?:timeout|does not exist|not found)|'
+        r'dependency failed for (?:/sysroot|initrd root|root file system)|'
+        r'failed to mount /sysroot|you are in emergency mode|entering emergency mode)',
+        console, re.I,
+    ))
+
+
 def qemu_host_diagnostics(monitor):
     # Read-only HMP commands expose runtime state, never guest memory.
     for command in ['info status', 'info cpus', 'info block']:
@@ -679,7 +706,7 @@ def qemu_test(folder, disk, provision_key=False, openwrt_console=False):
                     retry_reason='bios'
                     print('UEFI did not reach a guest kernel; retrying the image with SeaBIOS within the same boot budget')
                     return None
-                if 'Mounting root: failed' in console or 'VFS: Unable to mount root fs' in console:
+                if guest_root_storage_failure(console):
                     if allow_bios and storage_mode=='virtio':retry_reason='scsi';return None
                     if allow_bios and arch=='amd64' and storage_mode=='scsi':retry_reason='sata';return None
                     print(console[-12000:])

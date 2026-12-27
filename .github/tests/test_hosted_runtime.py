@@ -166,6 +166,9 @@ class QEMUEntropyTests(unittest.TestCase):
         self.assertEqual([call.args[0][1] for call in execute.call_args_list], ['virt-log', 'virt-cat', 'guestfish'])
         self.assertIn('--ro', execute.call_args.args[0])
         self.assertIn('-cat /etc/netplan/50-cloud-init.yaml', execute.call_args.kwargs['input'])
+        self.assertIn('-ls /etc/sysconfig/network', execute.call_args.kwargs['input'])
+        self.assertIn('-readlink /etc/resolv.conf', execute.call_args.kwargs['input'])
+        self.assertNotIn('-cat /etc/sysconfig/network', execute.call_args.kwargs['input'])
         self.assertNotIn('user-data', execute.call_args.kwargs['input'])
         for call in execute.call_args_list:
             self.assertEqual(call.kwargs['timeout'], 120)

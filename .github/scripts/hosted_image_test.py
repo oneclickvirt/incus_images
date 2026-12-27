@@ -431,6 +431,9 @@ def qemu_guest_diagnostics(disk):
     network_state = '''-cat /etc/netplan/50-cloud-init.yaml
 -cat /etc/netplan/10-lxc.yaml
 -cat /etc/network/interfaces
+-ls /etc/sysconfig/network
+-readlink /etc/resolv.conf
+-readlink /etc/systemd/system/network.service
 -cat /var/lib/cloud/instance/network-config.json
 -ls /etc/systemd/system/multi-user.target.wants
 -ls /etc/systemd/system/network-online.target.wants
@@ -451,7 +454,7 @@ def qemu_guest_diagnostics(disk):
                     # Late cloud-final messages used to displace the DHCP,
                     # renderer and interface evidence from the bounded tail.
                     network = '\n'.join(line for line in details.splitlines()
-                                        if re.search(r'networkd|netplan|enp[0-9]|eth[0-9]|DHCP|renderer|network.config|ci-info:', line, re.I))
+                                        if re.search(r'networkd|netplan|wicked|netconfig|sshd\[|enp[0-9]|eth[0-9]|DHCP|renderer|network.config|ci-info:', line, re.I))
                     if network:
                         print('Offline '+title+' network initialization:\n'+network[-14000:], file=sys.stderr)
                 print('Offline '+title+' diagnostics:\n'+details[-14000:], file=sys.stderr)

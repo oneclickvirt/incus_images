@@ -234,6 +234,29 @@ files:
   content: |
     hostonly="no"
     add_drivers+=" virtio_scsi virtio_blk virtio_pci virtio_console sd_mod ext4 "
+- name: ifcfg-eth0
+  path: /etc/sysconfig/network/ifcfg-eth0
+  generator: dump
+  content: |-
+    STARTMODE='auto'
+    BOOTPROTO='dhcp'
+  types:
+  - container
+  - vm
+  releases:
+  - '15.5'
+  - '15.6'
+- name: ifcfg-enp5s0
+  path: /etc/sysconfig/network/ifcfg-enp5s0
+  generator: dump
+  content: |-
+    STARTMODE='auto'
+    BOOTPROTO='dhcp'
+  types:
+  - vm
+  releases:
+  - '15.5'
+  - '15.6'
 packages:
   manager: zypper
   update: true
@@ -542,6 +565,17 @@ actions:
     mkdir -p /etc/systemd/system/sshd.service.d
     printf '[Service]\nExecStartPre=/usr/bin/ssh-keygen -A\n' > /etc/systemd/system/sshd.service.d/10-host-keys.conf
     systemctl enable sshd
+- trigger: post-packages
+  releases:
+  - '15.5'
+  - '15.6'
+  action: |
+    #!/bin/sh
+    set -eu
+    # hosted-leap-wicked
+    systemctl enable wicked.service
+    umount -l /etc/resolv.conf || true
+    ln -sfn /var/run/netconfig/resolv.conf /etc/resolv.conf
 - trigger: post-files
   action: |
     #!/bin/sh

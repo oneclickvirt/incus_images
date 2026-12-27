@@ -347,6 +347,31 @@ done
         actions.insert(0, hook)
 
 
+def opensuse_leap_network(document):
+    """Retained Leap 15 releases predate the switch to systemd-networkd."""
+    releases = ['15.5', '15.6']
+    files = document.setdefault('files', [])
+    # Leap can keep the kernel name or use the PCI slot name. Our Incus VM
+    # and the QEMU validation guest both attach the NIC on bus 5.
+    for interface, types in [('eth0', ['container', 'vm']), ('enp5s0', ['vm'])]:
+        name = 'ifcfg-' + interface
+        config = {'name': name, 'path': '/etc/sysconfig/network/' + name,
+                  'generator': 'dump', 'content': "STARTMODE='auto'\nBOOTPROTO='dhcp'",
+                  'types': types, 'releases': releases.copy()}
+        if config not in files:
+            files.append(config)
+    hook = {'trigger': 'post-packages', 'releases': releases, 'action': """#!/bin/sh
+set -eu
+# hosted-leap-wicked
+systemctl enable wicked.service
+umount -l /etc/resolv.conf || true
+ln -sfn /var/run/netconfig/resolv.conf /etc/resolv.conf
+"""}
+    actions = document.setdefault('actions', [])
+    if hook not in actions:
+        actions.append(hook)
+
+
 def normalize(root):
     path = root / 'images_yaml/debian.yaml'
     document = verify(path.read_text())
@@ -535,6 +560,7 @@ kernel_path=$(find /boot -name "vmlinuz-${kver}" || true)"""
     path = root / 'images_yaml/opensuse.yaml'
     document = verify(path.read_text())
     opensuse_https(document)
+    opensuse_leap_network(document)
     # Upstream removed vim-minimal, so legacy text insertion no longer adds
     # the default variant's SSH server or certificate-verifying HTTP client.
     sets = document.setdefault('packages', {}).setdefault('sets', [])

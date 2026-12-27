@@ -66,6 +66,33 @@ class ImageSourceRefreshTests(unittest.TestCase):
         self.assertEqual(len(document["actions"]), 1)
         self.assertEqual(document["mappings"], {"architecture_map": {}})
 
+    def test_retained_leap_network_survives_refresh_without_changing_newer_releases(self):
+        path = self.root / 'images_yaml/opensuse.yaml'
+        refresh.normalize(self.root)
+        first = path.read_bytes()
+        refresh.normalize(self.root)
+        self.assertEqual(path.read_bytes(), first)
+        refreshed = verify(path.read_text())
+        shipped = verify((SCRIPTS.parents[1] / 'images_yaml/opensuse.yaml').read_text())
+        for definition in (refreshed, shipped):
+            rules = [item for item in definition['files']
+                     if item.get('path', '').startswith('/etc/sysconfig/network/ifcfg-')
+                     and set(map(str, item.get('releases', []))) & {'15.5', '15.6'}]
+            self.assertEqual(len(rules), 2)
+            self.assertEqual({r['name']: r['types'] for r in rules},
+                             {'ifcfg-eth0': ['container', 'vm'], 'ifcfg-enp5s0': ['vm']})
+            hooks = [a for a in definition['actions'] if 'hosted-leap-wicked' in a['action']]
+            self.assertEqual(len(hooks), 1)
+            self.assertEqual(hooks[0]['trigger'], 'post-packages')
+            self.assertIn('systemctl enable wicked.service', hooks[0]['action'])
+            self.assertIn('/var/run/netconfig/resolv.conf /etc/resolv.conf', hooks[0]['action'])
+            for entry in rules + hooks:
+                self.assertEqual(entry['releases'], ['15.5', '15.6'])
+                self.assertNotIn('variants', entry)
+                self.assertNotIn('architectures', entry)
+            for rule in rules:
+                self.assertEqual(rule['content'].splitlines(), ["STARTMODE='auto'", "BOOTPROTO='dhcp'"])
+
     def test_oracle_normalization_retains_gpg_and_all_variants(self):
         path = self.root / "images_yaml/oracle.yaml"
         path.write_text(DEFINITION + 'packages:\n  repositories:\n  - name: AppStream\n    variants: [cloud]\n    url: |\n      baseurl=http://yum.oracle.com/repo/OracleLinux/OL{{ image.release }}/appstream/$basearch/\n      enabled=1\n      gpgcheck=1\n')

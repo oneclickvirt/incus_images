@@ -218,7 +218,7 @@ build_or_list_images() {
 # 不同发行版的配置
 # build_or_list_images 镜像名字 镜像版本号 variants的值
 if [[ -f "${CI_IMAGE_CATALOG:-.github/image-catalog.json}" ]]; then
-    catalog_selection=$(python3 .github/scripts/image_catalog.py selection --catalog "${CI_IMAGE_CATALOG:-.github/image-catalog.json}" --distro "$run_funct" --arch "$build_arch") || exit 1
+    catalog_selection=$(python3 .github/scripts/image_catalog.py selection --catalog "${CI_IMAGE_CATALOG:-.github/image-catalog.json}" --distro "$run_funct" --arch "$build_arch" --release "${CI_IMAGE_RELEASES:-}") || exit 1
     mapfile -t catalog_axes <<< "$catalog_selection"
     [[ ${#catalog_axes[@]} == 3 ]] || { echo "Invalid validated catalog" >&2; exit 1; }
     build_or_list_images "${catalog_axes[0]}" "${catalog_axes[1]}" "${catalog_axes[2]}"

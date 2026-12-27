@@ -24,6 +24,8 @@ Compatibility normalization preserves Fedora bootstrap ordering; Debian first-bo
 
 Definitions and catalog axes come from one resolved LXC CI commit. The builder compiles the official SHA256-pinned distrobuilder 3.4.0 release with vendored dependencies and checked Oracle ISO/CentOS mirror compatibility repairs. Failed integrity or compilation checks stop publication. The old stable Snap is not a compatible fallback for current OpenWrt and Gentoo definitions.
 
+Retired releases that still have maintained build inputs may be listed under a distribution's `manual_releases`. They are selectable only by an exact manual release request and are excluded from scheduled, refresh-triggered, and broad current-catalog builds. Add a retired release only when its upstream source remains reachable and its output can pass the same VM boot and SSH acceptance checks.
+
 ## Simplestreams and portal
 
 Processing verifies both members of each image pair and their digests before a transactional replacement; unchanged source fingerprints skip unnecessary conversion. The stream builder tests the current Canonical source before use and falls back to a SHA256-pinned tested version on failure. Each site build validates its product index and reapplies the maintained search/filter/sort/download layout. Netlify deployment is atomic, bounded retries preserve the existing site on failure, and the published remote is checked with a real client.

@@ -45,6 +45,9 @@ if [ "$is_build_image" == true ] && command -v apt-get >/dev/null 2>&1; then
     if ! command -v debootstrap >/dev/null 2>&1; then
         sudo apt-get install debootstrap -y
     fi
+    if [[ "$run_funct" == openwrt && "${CI_IMAGE_RELEASES:-}" == 24.10 ]]; then
+        sudo apt-get install -y --no-install-recommends python3-yaml make zstd
+    fi
     sudo apt-get install -y btrfs-progs dosfstools qemu-kvm
 fi
 
@@ -332,8 +335,16 @@ build_or_list_kvm_images() {
 
                     success=false
                     if [[ "$run_funct" != "archlinux" && "$run_funct" != "gentoo" ]]; then
-                        echo "sudo ${builder_path} build-incus ${opath}/images_yaml/${run_funct}.yaml --vm -o image.release=${version} -o image.architecture=${arch} -o image.variant=${variant} -o packages.manager=${manager} ${EXTRA_ARGS}"
-                        if python3 "${opath}/.github/scripts/build_image_retry.py" -- sudo "$builder_path" build-incus "${opath}/images_yaml/${run_funct}.yaml" --vm -o image.release="${version}" -o image.architecture="${arch}" -o image.variant="${variant}" -o packages.manager="${manager}" ${EXTRA_ARGS}; then
+                        definition="${opath}/images_yaml/${run_funct}.yaml"
+                        if [[ "$run_funct" == openwrt && "$version" == 24.10 ]]; then
+                            [[ "$arch" == x86_64 && "$variant" == cloud ]] || return 1
+                            openwrt_stage=$(mktemp -d)
+                            trap 'rm -rf -- "$openwrt_stage"' EXIT
+                            python3 "${opath}/.github/scripts/openwrt_2410.py" "$definition" "$openwrt_stage"
+                            definition="$openwrt_stage/openwrt.yaml"
+                        fi
+                        echo "sudo ${builder_path} build-incus ${definition} --vm -o image.release=${version} -o image.architecture=${arch} -o image.variant=${variant} -o packages.manager=${manager} ${EXTRA_ARGS}"
+                        if python3 "${opath}/.github/scripts/build_image_retry.py" -- sudo "$builder_path" build-incus "${definition}" --vm -o image.release="${version}" -o image.architecture="${arch}" -o image.variant="${variant}" -o packages.manager="${manager}" ${EXTRA_ARGS}; then
                             echo "Command succeeded"
                             success=true
                         fi

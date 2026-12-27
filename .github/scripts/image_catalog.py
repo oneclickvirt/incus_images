@@ -100,7 +100,13 @@ def matrix(data, repo, distro='all', scope='current', kind='container', architec
         if kind == 'vm' and name == 'oracle' and not (
                 include_manual_releases and distro == 'oracle' and exact_release in ('8', '9') and variant == 'cloud'):
             continue
-        if variant and variant not in config['variants']: raise ValueError('unknown image variant')
+        if name == 'openwrt' and exact_release == '24.10':
+            # Only restore the original, explicitly named x86 VM release.
+            # This archive label predates the current default-only feed.
+            if kind != 'vm' or architecture != 'amd64' or variant != 'cloud' or not include_manual_releases:
+                continue
+        elif variant and variant not in config['variants']:
+            raise ValueError('unknown image variant')
         releases = config['releases']
         if exact_release and include_manual_releases:
             # Retired, explicitly maintained versions are available only to an
@@ -149,7 +155,8 @@ def selection(data, distro, exact_release=''):
                     if release['release'] in requested or release['version'] in requested]
         if len(releases) != len(requested):
             raise ValueError('unknown exact image release')
-    return {'releases': releases, 'variants': config['variants']}
+    variants = ['cloud'] if distro == 'openwrt' and exact_release == '24.10' else config['variants']
+    return {'releases': releases, 'variants': variants}
 
 
 def main():

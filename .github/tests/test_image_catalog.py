@@ -16,6 +16,16 @@ from image_catalog import matrix, preserve_manual_releases, selection, validate
 
 
 class ManualImageCatalogTests(unittest.TestCase):
+    def test_openwrt_retained_vm_is_an_exact_manual_target(self):
+        request = dict(distro='openwrt', architecture='amd64', kind='vm', variant='cloud', exact_release='24.10')
+        rows = matrix(self.catalog, 'incus_images', **request)['include']
+        self.assertEqual([(item['release'], item['arch']) for item in rows], [('24.10', 'amd64')])
+        self.assertEqual(selection(self.catalog, 'openwrt', '24.10')['variants'], ['cloud'])
+        self.assertEqual(selection(self.catalog, 'openwrt')['variants'], ['default'])
+        for change in ({'kind':'container'}, {'architecture':'arm64'}, {'include_manual_releases':False}):
+            with self.assertRaises(ValueError):
+                matrix(self.catalog, 'incus_images', **{**request, **change})
+
     @classmethod
     def setUpClass(cls):
         cls.catalog = validate(json.loads((ROOT / '.github/image-catalog.json').read_text()))

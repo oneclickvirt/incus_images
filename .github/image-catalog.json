@@ -224,6 +224,12 @@
         "amd64",
         "arm64"
       ],
+      "manual_releases": [
+        {
+          "release": "24.10",
+          "version": "24.10"
+        }
+      ],
       "releases": [
         {
           "release": "snapshot",

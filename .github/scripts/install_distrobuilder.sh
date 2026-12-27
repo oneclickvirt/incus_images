@@ -14,6 +14,10 @@ curl --fail --silent --show-error --location --connect-timeout 15 --max-time 120
 printf '%s  %s\n' "$digest" "$task_dir/source.tar.gz" | sha256sum --check --status
 tar -xzf "$task_dir/source.tar.gz" -C "$task_dir"
 python3 .github/scripts/patch_container_labels.py "$task_dir/distrobuilder-${version}"
+python3 .github/scripts/patch_distrobuilder_compat.py "$task_dir/distrobuilder-${version}"
+python3 .github/scripts/patch_distrobuilder_opensuse.py "$task_dir/distrobuilder-${version}/sources/opensuse-http.go"
+cp .github/tests/hosted_opensuse_http_test.go "$task_dir/distrobuilder-${version}/sources/hosted_opensuse_http_test.go"
+cp .github/tests/hosted_incus_vm_options_test.go "$task_dir/distrobuilder-${version}/shared/hosted_vm_options_test.go"
 
 # Oracle's official OL8 ISO uses the same versioned filename as OL9/OL10.
 # The upstream 3.4.0 iteration fallback only recognizes the latter two.
@@ -44,6 +48,8 @@ sudo apt-get install -y build-essential debootstrap rsync gpg squashfs-tools xz-
   # different dependency graph or depend on a live module proxy.
   export GOFLAGS=-mod=vendor
   timeout --kill-after=30s 600s go test -run '^$' -tags=containers_image_storage_stub,containers_image_docker_daemon_stub,containers_image_openpgp ./sources
+  timeout --kill-after=30s 120s go test -run '^TestHostedIncusVMFilesystemOptions$' ./shared
+  timeout --kill-after=30s 120s go test -run '^TestHostedOpenSUSEJSONIndexDoesNotLeakQuery$' -tags=containers_image_storage_stub,containers_image_docker_daemon_stub,containers_image_openpgp ./sources
   timeout --kill-after=30s 120s go test -run '^TestHostedOracleRootfs' -tags=containers_image_storage_stub,containers_image_docker_daemon_stub,containers_image_openpgp ./sources
   go build -trimpath \
     -tags=containers_image_storage_stub,containers_image_docker_daemon_stub,containers_image_openpgp \

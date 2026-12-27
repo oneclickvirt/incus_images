@@ -12,13 +12,13 @@ name: Replace inherited SSH identities in published container images
         options: [all, amd64, arm64]
         default: all
       image:
-        description: Exact published container ZIP to repair, including retained older releases (optional)
+        description: Exact published container filenames separated by spaces, including retained releases (optional)
         type: string
         default: ''
 permissions:
   contents: write
 concurrency:
-  group: repair-image-hostkeys-${{ inputs.distro }}-${{ inputs.arch }}-${{ inputs.image }}
+  group: repair-image-hostkeys-${{ inputs.distro }}-${{ inputs.arch }}
   cancel-in-progress: false
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -72,7 +72,7 @@ jobs:
     - name: Prepare disposable hosted consumer
       run: |
         bash .github/scripts/prepare_hosted_runtime.sh incus
-        sudo apt-get install -y --no-install-recommends squashfs-tools
+        sudo apt-get install -y --no-install-recommends squashfs-tools bubblewrap libarchive-tools
     - name: Download verified assets, remove inherited identities and test every variant
       env:
         GH_TOKEN: ${{ github.token }}
@@ -80,7 +80,7 @@ jobs:
       run: |
         set -euo pipefail
         if [[ -n "$SELECTED_IMAGE" ]]; then
-          assets=("$SELECTED_IMAGE")
+          read -r -a assets <<< "$SELECTED_IMAGE"
         else
           output=$(bash build_images.sh "$DISTRO" false "$ARCH" | tail -n 1)
           read -r -a assets <<< "$output"

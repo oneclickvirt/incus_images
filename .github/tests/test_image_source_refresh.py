@@ -20,6 +20,16 @@ DEFINITION = "image:\n  distribution: fixture\nsource:\n  downloader: fixture\na
 
 
 class ImageSourceRefreshTests(unittest.TestCase):
+    def test_published_recipes_keep_oracle_container_labels_and_suse_storage_fixes(self):
+        recipes = SCRIPTS.parents[1] / 'images_yaml'
+        oracle = verify((recipes / 'oracle.yaml').read_text())
+        hook, = [a for a in oracle['actions'] if 'setfattr -h -x security.selinux' in a['action']]
+        self.assertEqual(hook['types'], ['container'])
+        suse = verify((recipes / 'opensuse.yaml').read_text())
+        drivers, = [f for f in suse['files'] if f.get('path') == '/etc/dracut.conf.d/50-hosted-storage.conf']
+        self.assertEqual(drivers['types'], ['vm'])
+        self.assertTrue({'virtio_scsi', 'virtio_blk', 'sd_mod'}.issubset(drivers['content'].split()))
+
     def test_file_permissions_survive_yaml_refresh_without_decimal_conversion(self):
         for mode in ['0600', '0440', '0755', '644']:
             document = verify(DEFINITION + 'files:\n- path: /fixture\n  mode: ' + mode + '\n')

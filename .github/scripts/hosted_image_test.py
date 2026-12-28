@@ -371,30 +371,38 @@ def firmware_without_kernel(console):
 
 
 def guest_root_storage_failure(console):
-    """Identify a guest that reached initramfs but could not find its root disk."""
-    if 'Mounting root: failed' in console or 'VFS: Unable to mount root fs' in console:
+    """Only retry a controller on a root-device failure in the latest boot."""
+    # A relabel can reboot the guest without restarting QEMU or its serial log.
+    text = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]', '', console).lower().replace(r'\x2d', '-')
+    text = re.split(r'\blinux version |reboot: restarting system|bdsdxe: starting boot|'
+                    r'\b(?:kernel )?command line:', text)[-1]
+    if re.search(r'\bmounted /sysroot\b|switching root|initrd-switch-root\.service: succeeded|'
+                 r'vfs: mounted root|(?:^|\s)login:\s*$', text, re.M):
+        return False
+    if 'mounting root: failed' in text or 'vfs: unable to mount root fs' in text:
         return True
-    root_uuid = re.search(r'\broot=UUID=([0-9a-f-]+)', console, re.I)
-    if not root_uuid:
+    root = re.search(r'\broot=(?:uuid=|/dev/disk/by-uuid/)([0-9a-f-]+)\b', text)
+    if not root:
         return False
-    uuid = root_uuid.group(1).lower()
-    # systemd's initrd logs the by-uuid device as a separate unit. Exclude the
-    # kernel command line itself so it cannot count as evidence that the
-    # device was actually discovered or waited on.
-    uuid_in_initrd_log = any(
-        uuid in line.lower().replace(r'\x2d', '-') and
-        not re.search(r'kernel command line|command line:', line, re.I)
-        for line in console.splitlines()
-    )
-    if not uuid_in_initrd_log:
-        return False
-    return bool(re.search(
-        r'(?:timed out waiting for device|a start job is running for|'
-        r'dracut-initqueue[^\n]*(?:timeout|does not exist|not found)|'
-        r'dependency failed for (?:/sysroot|initrd root|root file system)|'
-        r'failed to mount /sysroot|you are in emergency mode|entering emergency mode)',
-        console, re.I,
-    ))
+    device = re.compile(r'(?:/dev/disk/by-uuid/|dev-disk-by-uuid-|\buuid=)'
+                        + re.escape(root[1]) + r'(?![0-9a-f-])')
+    waiting = report = False
+    for line in text.splitlines():
+        if device.search(line) and 'root=' not in line:
+            if re.search(r'timed out waiting for device|does not exist|not found', line):
+                return True
+            if re.search(r'expecting device|a start job is running for', line):
+                waiting = True
+            if 'found device' in line:
+                waiting = report = False
+        if waiting:
+            if re.search(r'failed to mount /sysroot|dependency failed for (?:/sysroot|initrd root)', line):
+                return True
+            if '/run/initramfs/rdsosreport.txt' in line:
+                report = True
+            if report and re.search(r'entering emergency mode|you are in emergency mode', line):
+                return True
+    return False
 
 
 def qemu_host_diagnostics(monitor):
